@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тест — Цифровой куратор</title>
+
+<!-- Supabase client -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+  :root{
+    --bg:#0d1117;--panel:#151b24;--panel-2:#1b232e;--line:#26303d;
+    --ink:#e7edf3;--muted:#8a97a6;--accent:#37d39b;--accent-2:#4ea8ff;
+    --wrong:#ff5d6c;--right:#37d39b;--warn:#f5c451;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Manrope',sans-serif;color:var(--ink);min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(78,168,255,.12), transparent 60%),
+      radial-gradient(1000px 500px at 0% 110%, rgba(55,211,155,.10), transparent 55%),
+      var(--bg);
+    padding:32px 18px 80px;line-height:1.5;
+  }
+  .wrap{max-width:860px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 18px 50px -30px #000}
+  .center{text-align:center}
+  h1{font-size:26px;font-weight:800;letter-spacing:-.5px}
+  h2{font-size:26px;font-weight:800;letter-spacing:-.5px;margin-bottom:8px}
+  h3{font-size:16px;color:var(--muted);font-weight:700;margin-bottom:10px}
+  p.sub{color:var(--muted);font-size:14px;margin-bottom:22px}
+  .badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:1px;
+    color:var(--accent);border:1px solid var(--line);background:var(--panel-2);padding:6px 12px;border-radius:30px;margin-bottom:16px}
+  input{
+    width:100%;font-family:'Manrope';font-size:16px;color:var(--ink);background:var(--panel-2);
+    border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;outline:none;
+  }
+  input:focus{border-color:var(--accent-2)}
+  .btn{font-family:'Manrope';font-weight:700;font-size:16px;cursor:pointer;border:none;border-radius:13px;
+    padding:14px 28px;color:#06120d;background:linear-gradient(135deg,var(--accent),#2fb98a);
+    transition:transform .12s, box-shadow .2s;box-shadow:0 10px 30px -12px var(--accent)}
+  .btn:hover{transform:translateY(-2px)}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .btn.secondary{background:var(--panel-2);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .btn.full{width:100%}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .err{color:var(--wrong);font-size:14px;margin:6px 0}
+  .ok{color:var(--right);font-size:14px;margin:6px 0}
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px}
+  .timer{font-family:'JetBrains Mono';font-weight:700;font-size:20px;background:var(--panel);border:1px solid var(--line);
+    padding:9px 15px;border-radius:13px;color:var(--accent-2)}
+  /* quiz */
+  .bar{height:7px;background:var(--panel-2);border-radius:30px;overflow:hidden;margin:14px 0 22px;border:1px solid var(--line)}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .35s}
+  .qtype{display:inline-block;font-family:'JetBrains Mono';font-size:11px;color:var(--accent-2);
+    border:1px solid var(--line);background:var(--panel-2);padding:4px 10px;border-radius:20px;margin-bottom:14px}
+  .qtext{font-size:19px;font-weight:700;margin-bottom:20px}
+  .opt{display:flex;gap:12px;align-items:flex-start;background:var(--panel-2);border:1.5px solid var(--line);
+    border-radius:13px;padding:13px 15px;cursor:pointer;margin-bottom:10px;font-size:15px;transition:.15s}
+  .opt:hover{border-color:var(--accent-2)}
+  .opt.sel{border-color:var(--accent);background:rgba(55,211,155,.08)}
+  .opt .mk{flex-shrink:0;width:22px;height:22px;border-radius:6px;border:2px solid var(--line);margin-top:1px;
+    display:flex;align-items:center;justify-content:center;color:#06120d;font-weight:800;font-size:12px}
+  .opt.radio .mk{border-radius:50%}
+  .opt.sel .mk{background:var(--accent);border-color:var(--accent)}
+  .opt.sel .mk::after{content:"✓"}
+  .nav{display:flex;justify-content:space-between;gap:12px;margin-top:24px}
+  /* results */
+  .ring{width:150px;height:150px;margin:0 auto 16px;position:relative}
+  .ring .pct{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .pct b{font-size:34px;font-weight:800}
+  .ring .pct span{font-size:12px;color:var(--muted);font-family:'JetBrains Mono'}
+  .chips{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+  .chips .chip{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:11px 16px;text-align:center}
+  .chips .chip b{display:block;font-size:18px}
+  .chips .chip span{font-size:12px;color:var(--muted)}
+  /* admin table */
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  .keycell{font-family:'JetBrains Mono';color:var(--accent);cursor:pointer}
+  .keycell:hover{text-decoration:underline}
+  .tag{font-size:12px;padding:3px 9px;border-radius:20px;font-weight:700}
+  .tag.done{background:rgba(55,211,155,.15);color:var(--right)}
+  .tag.wait{background:rgba(245,196,81,.15);color:var(--warn)}
+  .act{font-family:'Manrope';font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--muted);border-radius:8px;padding:5px 10px;margin-right:6px;transition:.15s}
+  .act:hover{border-color:var(--wrong);color:var(--wrong)}
+  .act:disabled{opacity:.5;cursor:not-allowed}
+  .hidden{display:none!important}
+  .muted{color:var(--muted);font-size:13px}
+  a.link{color:var(--accent-2);cursor:pointer}
+  @media(max-width:560px){.qtext{font-size:17px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="root"></div>
+
+<script type="module">
+/* =========================================================
+   1. НАСТРОЙКИ — подставьте свои значения из Supabase
+   ========================================================= */
+const SUPABASE_URL = "https://hvnjkcqdpvhhowvxwryg.supabase.co";
+const SUPABASE_KEY = "sb_publishable_NcGXU71A039fwwH0iL5yeQ_WbgSg-Wb";
+const ADMIN_PASSWORD = "teacher123";   // <-- ПОМЕНЯЙТЕ на свой пароль админа
+/* ========================================================= */
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const root = document.getElementById('root');
+
+/* ---------- Вопросы (40 шт) ---------- */
+const QUESTIONS = [
+  {t:"multi",q:"Какие компоненты входят в структуру цифровой грамотности?",o:["Навыки эффективного использования цифровых технологий","Умение критически оценивать онлайн-информацию","Знание исключительно текстовых редакторов","Способность создавать и взаимодействовать с цифровым контентом"],c:[0,1,3]},
+  {t:"multi",q:"Какие навыки необходимы современному гражданину для жизни в цифровом обществе?",o:["Умение пользоваться компьютером и мобильными устройствами","Знание языков программирования высокого уровня","Навыки информационной безопасности","Способность к этичному общению в цифровой среде"],c:[0,2,3]},
+  {t:"multi",q:"К каким рискам может привести низкая цифровая грамотность?",o:["К гарантированной защите от кибератак","К потере конфиденциальных данных","К распространению недостоверной информации","К невозможности использовать современные онлайн-сервисы для повышения эффективности"],c:[1,2,3]},
+  {t:"multi",q:"Какие инициативы существуют для повышения цифровой грамотности населения?",o:["Национальный проект «Цифровая экономика» в России","Программы ВОЗ по цифровой грамотности в области здоровья","Секретные государственные программы, не разглашаемые публично","Исключительно коммерческие курсы, проводимые только за рубежом"],c:[0,1]},
+  {t:"multi",q:"Какие инструменты можно использовать для самостоятельного обучения цифровой грамотности?",o:["Онлайн-платформы с обучающими курсами","Тематические вебинары и тренинги экспертов","Только покупка специализированного платного ПО","Бесплатные образовательные сайты и блоги"],c:[0,1,3]},
+  {t:"multi",q:"Какие ресурсы цифровой экономики доступны гражданам и бизнесу?",o:["Социальные сети для коммуникации","Мессенджеры и платформы для совместной работы","Только специализированное банковское ПО","Электронная почта"],c:[0,1,3]},
+  {t:"multi",q:"Каковы преимущества использования цифровых сервисов?",o:["Широкий доступ к информации","Гарантированное отсутствие любой нагрузки на психику","Повышение эффективности работы и учёбы","Удобство хранения и обмена данными"],c:[0,2,3]},
+  {t:"multi",q:"Какие шаги помогут бизнесу успешно интегрировать цифровые ресурсы?",o:["Разработка чёткой цифровой стратегии","Обучение сотрудников работе с новыми инструментами","Полный отказ от анализа конкурентов","Создание команды для управления цифровыми ресурсами"],c:[0,1,3]},
+  {t:"multi",q:"Как цифровая экономика влияет на рынок труда?",o:["Приводит к автоматизации и исчезновению некоторых профессий","Гарантирует пожизненную занятость без необходимости переобучения","Создаёт новые рабочие места в IT-сфере","Требует от работников повышения квалификации и развития цифровых навыков"],c:[0,2,3]},
+  {t:"multi",q:"Какие тенденции прогнозируются в развитии цифровой экономики?",o:["Рост количества устройств Интернета вещей (IoT)","Снижение роли кибербезопасности","Развитие искусственного интеллекта (ИИ)","Расширение использования облачных технологий"],c:[0,2,3]},
+  {t:"multi",q:"Что такое информационная безопасность и для чего она нужна?",o:["Это защита данных от несанкционированного доступа","Это процесс намеренного распространения вирусов","Она помогает защитить личные и финансовые данные пользователей","Она обеспечивает сохранение доверия пользователей к цифровым сервисам"],c:[0,2,3]},
+  {t:"multi",q:"Какие виды угроз информационной безопасности существуют?",o:["Фишинг (мошеннические ссылки и письма)","Вирусы и вредоносное ПО","Надёжные и сложные пароли","DDoS-атаки, приводящие к отказу сервисов"],c:[0,1,3]},
+  {t:"multi",q:"Какие меры помогают защитить личные данные в интернете?",o:["Использование двухфакторной аутентификации","Переход по всем подозрительным ссылкам для проверки","Регулярное обновление антивирусных программ","Использование VPN в публичных сетях Wi-Fi"],c:[0,2,3]},
+  {t:"multi",q:"Каково назначение антивирусных программ и брандмауэров?",o:["Антивирус сканирует систему и блокирует вредоносное ПО","Они нужны для ускорения работы компьютера путём удаления всех файлов","Брандмауэр контролирует сетевой трафик, блокируя несанкционированный доступ","Они защищают от хакерских атак и утечки информации"],c:[0,2,3]},
+  {t:"multi",q:"Какие законы и нормы регулируют сферу информационной безопасности?",o:["Закон о защите персональных данных","Закон о кибербезопасности","Инструкция по эксплуатации бытовой техники","Международные стандарты (например, ISO 27001)"],c:[0,1,3]},
+  {t:"single",q:"Что такое оптимизация графических файлов для веб-страницы?",o:["Процесс создания графики","Процесс уменьшения размера файлов для ускорения загрузки веб-страницы","Процесс добавления большого количества изображений на веб-страницу"],c:[1]},
+  {t:"single",q:"Какой формат файла чаще всего используется для логотипов и изображений с прозрачностью на веб-страницах?",o:["JPEG","GIF","PNG"],c:[2]},
+  {t:"single",q:"Какие инструменты обычно используются для создания и редактирования графики для веб-страниц?",o:["Microsoft Word","Adobe Photoshop","Microsoft Excel"],c:[1]},
+  {t:"single",q:"Что такое клиентская сторона веб-приложения?",o:["Это сервер, на котором размещен сайт","Это браузер пользователя, который взаимодействует с сайтом","Это база данных сайта"],c:[1]},
+  {t:"single",q:"Какие языки программирования чаще всего используются для разработки клиентской части веб-приложений?",o:["Java и Python","JavaScript и PHP","C++ и C#"],c:[1]},
+  {t:"single",q:"Что такое система управления контентом (CMS)?",o:["Язык программирования для верстки","Платформа для управления содержимым сайта, например, WordPress или Joomla","Протокол передачи данных"],c:[1]},
+  {t:"single",q:"Какой тег HTML используется для создания гиперссылки?",o:["<p>","<a>","<img>"],c:[1]},
+  {t:"single",q:"Для чего используется тег <table> в HTML?",o:["Для создания списка","Для создания таблицы","Для вставки изображений"],c:[1]},
+  {t:"single",q:"Какие атрибуты тега <img> позволяют задать альтернативный текст и ширину изображения?",o:["alt и width","src и href","style и class"],c:[0]},
+  {t:"single",q:"Что означает акроним «БД»?",o:["База данных","Большой документ","Безопасное удаление"],c:[0]},
+  {t:"single",q:"Какие типы баз данных существуют?",o:["Только реляционные базы данных","Реляционные, NoSQL и графовые базы данных","Только текстовые базы данных"],c:[1]},
+  {t:"single",q:"Какие операции можно выполнять с данными в базе данных?",o:["Создание и чтение данных","Создание, чтение, обновление и удаление данных (CRUD)","Только чтение данных"],c:[1]},
+  {t:"single",q:"Что такое SQL?",o:["Структурный язык запросов","Система команд для создания веб-страниц","Программный язык для создания графики"],c:[0]},
+  {t:"single",q:"Какой оператор SQL используется для выбора данных из таблицы?",o:["SELECT","INSERT","DELETE"],c:[0]},
+  {t:"single",q:"Что такое схема данных в контексте базы данных?",o:["Графическое представление таблицы","Описание структуры данных, включая таблицы и их отношения","Список ключевых слов SQL"],c:[1]},
+  {t:"single",q:"Для чего используются формы в базах данных?",o:["Для хранения данных","Для ввода и отображения данных","Для удаления данных"],c:[1]},
+  {t:"single",q:"Что такое отчет в базе данных?",o:["Документ, представляющий собой анализ данных из базы данных","Таблица с данными","Форма для ввода данных"],c:[0]},
+  {t:"single",q:"Что такое алгоритм?",o:["Программный код","Последовательность шагов для решения задачи","Графический элемент на веб-странице"],c:[1]},
+  {t:"single",q:"Какие структуры данных часто используются при программировании алгоритмов?",o:["Таблицы и формы","Массивы и списки","HTML и CSS"],c:[1]},
+  {t:"single",q:"Что такое отладка программы?",o:["Процесс исправления орфографических ошибок в коде","Процесс поиска и исправления ошибок и дефектов в программе","Процесс создания новых функций в программе"],c:[1]},
+  {t:"single",q:"Какой инструмент часто используется для тестирования программного кода?",o:["Браузер","Дизайн-система","Отладчик (debugger)"],c:[2]},
+  {t:"single",q:"Что такое тестирование программного обеспечения?",o:["Только исходный код программы","Процесс поиска и исправления ошибок и дефектов в программе","Только комментарии в коде"],c:[1]},
+  {t:"single",q:"Для чего используются комментарии в программном коде?",o:["Для создания графики","Для объяснения и документирования кода","Для создания таблиц и форм"],c:[1]},
+  {t:"single",q:"Что такое пиксель?",o:["Единица измерения цвета","Единица измерения разрешения экрана","Минимальная единица изображения на экране"],c:[2]},
+  {t:"single",q:"Какие элементы часто включаются в программную документацию?",o:["Только исходный код программы","Описание программы, инструкции по установке, руководство пользователя и другие документы","Только комментарии в коде"],c:[1]}
+];
+const LETTERS=['A','B','C','D','E'];
+
+/* ---------- утилиты ---------- */
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function genKey(){
+  const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let k='';for(let i=0;i<8;i++){k+=c[Math.floor(Math.random()*c.length)];if(i===3)k+='-';}
+  return k;
+}
+
+/* =========================================================
+   РОУТЕР
+   ========================================================= */
+function route(){
+  const h=location.hash;
+  if(h.startsWith('#admin')) return renderAdmin();
+  return renderStudentLogin();
+}
+window.addEventListener('hashchange',route);
+
+/* =========================================================
+   ЭКРАН СТУДЕНТА — вход по ключу
+   ========================================================= */
+function renderStudentLogin(){
+  root.innerHTML=`
+    <div class="topbar">
+      <h1>Цифровой куратор</h1>
+      <a class="link" href="#admin">Вход для преподавателя →</a>
+    </div>
+    <div class="card center">
+      <span class="badge">ВХОД ПО КЛЮЧУ</span>
+      <h2>Введите ваш ключ</h2>
+      <p class="sub">Ключ выдаёт преподаватель. Например: ABCD-2345</p>
+      <input id="keyIn" placeholder="XXXX-XXXX" style="text-align:center;font-family:'JetBrains Mono';letter-spacing:2px;text-transform:uppercase" maxlength="9">
+      <div id="msg"></div>
+      <button class="btn full" id="go">Войти →</button>
+    </div>`;
+  document.getElementById('go').onclick=studentLogin;
+  document.getElementById('keyIn').addEventListener('keydown',e=>{if(e.key==='Enter')studentLogin();});
+}
+
+async function studentLogin(){
+  const key=document.getElementById('keyIn').value.trim().toUpperCase();
+  const msg=document.getElementById('msg');
+  const btn=document.getElementById('go');
+  if(!key){msg.innerHTML='<p class="err">Введите ключ</p>';return;}
+  btn.disabled=true;msg.innerHTML='<p class="muted">Проверяем…</p>';
+  const {data,error}=await sb.from('students').select('*').eq('access_key',key).maybeSingle();
+  if(error){msg.innerHTML='<p class="err">Ошибка соединения. Попробуйте ещё раз.</p>';btn.disabled=false;return;}
+  if(!data){msg.innerHTML='<p class="err">Ключ не найден. Проверьте правильность.</p>';btn.disabled=false;return;}
+  // уже проходил?
+  const {data:prev}=await sb.from('results').select('id').eq('student_id',data.id);
+  if(prev&&prev.length){
+    msg.innerHTML=`<p class="err">Этот ключ уже использован для прохождения теста.</p>`;
+    btn.disabled=false;return;
+  }
+  startQuiz(data);
+}
+
+/* =========================================================
+   ЭКРАН ТЕСТА
+   ========================================================= */
+let Q=[],ans=[],cur=0,startT=0,timer=null,student=null;
+
+function startQuiz(stu){
+  student=stu;
+  Q=shuffle(QUESTIONS).map(q=>{
+    const order=shuffle(q.o.map((_,i)=>i));
+    const opts=order.map(i=>q.o[i]);
+    const correct=order.map((o,n)=>q.c.includes(o)?n:-1).filter(x=>x>=0);
+    return {t:q.t,q:q.q,o:opts,c:correct};
+  });
+  ans=Q.map(()=>[]);cur=0;startT=Date.now();
+  renderQ();
+  timer=setInterval(()=>{const el=document.getElementById('tm');if(el)el.textContent=fmt(Math.floor((Date.now()-startT)/1000));},500);
+}
+
+function renderQ(){
+  const q=Q[cur];
+  const answered=ans.filter(a=>a.length).length;
+  root.innerHTML=`
+    <div class="topbar">
+      <h1>${esc(student.first_name)} ${esc(student.last_name)}</h1>
+      <div class="timer" id="tm">00:00</div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono';font-size:13px;color:var(--muted)">
+        <span>Вопрос ${cur+1} / ${Q.length}</span><span>Отвечено: ${answered}</span>
+      </div>
+      <div class="bar"><i style="width:${cur/Q.length*100}%"></i></div>
+      <div class="qtype">${q.t==='multi'?'Выберите все верные варианты':'Выберите один вариант'}</div>
+      <div class="qtext">${esc(q.q)}</div>
+      <div id="opts"></div>
+      <div class="nav">
+        <button class="btn secondary" id="prev" style="visibility:${cur===0?'hidden':'visible'}">← Назад</button>
+        <button class="btn" id="next">${cur===Q.length-1?'Завершить ✓':'Далее →'}</button>
+      </div>
+    </div>`;
+  const box=document.getElementById('opts');
+  q.o.forEach((t,i)=>{
+    const d=document.createElement('div');
+    d.className='opt '+(q.t==='single'?'radio':'')+(ans[cur].includes(i)?' sel':'');
+    d.innerHTML=`<span class="mk"></span><span><b style="color:var(--muted);margin-right:8px">${LETTERS[i]}</b>${esc(t)}</span>`;
+    d.onclick=()=>{
+      if(q.t==='single')ans[cur]=[i];
+      else{const p=ans[cur].indexOf(i);p<0?ans[cur].push(i):ans[cur].splice(p,1);}
+      renderQ();
+    };
+    box.appendChild(d);
+  });
+  document.getElementById('prev').onclick=()=>{if(cur>0){cur--;renderQ();}};
+  document.getElementById('next').onclick=()=>{if(cur<Q.length-1){cur++;renderQ();}else finishQuiz();};
+}
+
+async function finishQuiz(){
+  clearInterval(timer);
+  const sec=Math.floor((Date.now()-startT)/1000);
+  let right=0;const details=[];
+  Q.forEach((q,i)=>{
+    const sel=ans[i].slice().sort((a,b)=>a-b);
+    const cor=q.c.slice().sort((a,b)=>a-b);
+    const ok=sel.length===cor.length&&sel.every((v,k)=>v===cor[k]);
+    if(ok)right++;
+    details.push({q:q.q,ok,your:sel.map(x=>q.o[x]),correct:cor.map(x=>q.o[x])});
+  });
+  const total=Q.length,pct=Math.round(right/total*100);
+  // экран результата сразу
+  renderResult(right,total,sec,pct,details,'saving');
+  // сохраняем
+  const {error}=await sb.from('results').insert({
+    student_id:student.id,score:right,total,time_seconds:sec,details
+  });
+  renderResult(right,total,sec,pct,details,error?'error':'saved');
+}
+
+function renderResult(right,total,sec,pct,details,saveState){
+  const circ=2*Math.PI*65;
+  let grade,gc;
+  if(pct>=70){grade='Оценка «5» — отлично';gc='var(--right)';}
+  else if(pct>=40){grade='Оценка «4» — хорошо';gc='var(--accent-2)';}
+  else if(pct>=20){grade='Оценка «3» — удовлетворительно';gc='var(--warn)';}
+  else{grade='Оценка «2» — неудовлетворительно';gc='var(--wrong)';}
+  const saveMsg=saveState==='saving'?'<p class="muted">Сохраняем результат…</p>'
+    :saveState==='saved'?'<p class="ok">✓ Результат сохранён и отправлен преподавателю</p>'
+    :'<p class="err">⚠ Не удалось сохранить результат. Сообщите преподавателю.</p>';
+  root.innerHTML=`
+    <div class="card center">
+      <h2>Результат</h2>
+      <div class="ring">
+        <svg width="150" height="150" viewBox="0 0 150 150">
+          <circle cx="75" cy="75" r="65" fill="none" stroke="var(--line)" stroke-width="12"/>
+          <circle cx="75" cy="75" r="65" fill="none" stroke="${pct>=70?'var(--right)':pct>=40?'var(--accent-2)':pct>=20?'var(--warn)':'var(--wrong)'}"
+            stroke-width="12" stroke-linecap="round" transform="rotate(-90 75 75)"
+            stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-pct/100)}"/>
+        </svg>
+        <div class="pct"><b>${pct}%</b><span>${right} / ${total}</span></div>
+      </div>
+      <div style="font-size:20px;font-weight:800;color:${gc}">${grade}</div>
+      <div class="chips">
+        <div class="chip"><b style="color:var(--right)">${right}</b><span>верных</span></div>
+        <div class="chip"><b style="color:var(--wrong)">${total-right}</b><span>неверных</span></div>
+        <div class="chip"><b>${fmt(sec)}</b><span>время</span></div>
+      </div>
+      ${saveMsg}
+      <button class="btn secondary full" id="home" style="margin-top:16px">← Вернуться на главный экран</button>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Разбор ответов</h3>
+      <div id="rev"></div>
+    </div>`;
+  const rev=document.getElementById('rev');
+  details.forEach((d,i)=>{
+    const div=document.createElement('div');
+    div.style.cssText='border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden;background:var(--panel-2)';
+    div.innerHTML=`
+      <div style="display:flex;gap:11px;padding:13px 15px">
+        <span style="flex-shrink:0;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#06120d;background:${d.ok?'var(--right)':'var(--wrong)'}">${d.ok?'✓':'✕'}</span>
+        <b style="font-size:15px">${i+1}. ${esc(d.q)}</b>
+      </div>
+      <div style="padding:0 15px 14px 50px;font-size:14px">
+        <div style="padding:8px 12px;border-radius:9px;margin-bottom:6px;background:${d.ok?'rgba(55,211,155,.1)':'rgba(255,93,108,.1)'};border:1px solid ${d.ok?'rgba(55,211,155,.3)':'rgba(255,93,108,.3)'}">
+          <small style="color:var(--muted);display:block;margin-bottom:2px">Ваш ответ</small>${d.your.length?d.your.map(esc).join('<br>'):'— нет ответа —'}
+        </div>
+        ${d.ok?'':`<div style="padding:8px 12px;border-radius:9px;background:rgba(55,211,155,.07);border:1px dashed rgba(55,211,155,.4)"><small style="color:var(--muted);display:block;margin-bottom:2px">Правильный ответ</small>${d.correct.map(esc).join('<br>')}</div>`}
+      </div>`;
+    rev.appendChild(div);
+  });
+  const hb=document.getElementById('home');
+  if(hb)hb.onclick=()=>{student=null;renderStudentLogin();};
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* =========================================================
+   АДМИНКА
+   ========================================================= */
+let adminAuthed=false;
+function renderAdmin(){
+  if(!adminAuthed){return renderAdminLogin();}
+  renderAdminPanel();
+}
+
+function renderAdminLogin(){
+  root.innerHTML=`
+    <div class="topbar"><h1>Панель преподавателя</h1><a class="link" href="#">← К тесту</a></div>
+    <div class="card center">
+      <span class="badge">ВХОД ДЛЯ ПРЕПОДАВАТЕЛЯ</span>
+      <h2>Введите пароль</h2>
+      <input id="pw" type="password" placeholder="Пароль" style="text-align:center">
+      <div id="amsg"></div>
+      <button class="btn full" id="alogin">Войти</button>
+    </div>`;
+  const tryLogin=()=>{
+    if(document.getElementById('pw').value===ADMIN_PASSWORD){adminAuthed=true;renderAdminPanel();}
+    else document.getElementById('amsg').innerHTML='<p class="err">Неверный пароль</p>';
+  };
+  document.getElementById('alogin').onclick=tryLogin;
+  document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')tryLogin();});
+}
+
+async function renderAdminPanel(){
+  root.innerHTML=`
+    <div class="topbar"><h1>Панель преподавателя</h1><a class="link" href="#">← К тесту</a></div>
+    <div class="card">
+      <h3>Добавить студента</h3>
+      <div class="row">
+        <input id="fn" placeholder="Имя" style="flex:1;min-width:140px;margin-bottom:0">
+        <input id="ln" placeholder="Фамилия" style="flex:1;min-width:140px;margin-bottom:0">
+        <button class="btn" id="add">Создать ключ</button>
+      </div>
+      <div id="addmsg"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Студенты и результаты</h3>
+        <button class="btn secondary" id="refresh" style="padding:8px 16px;font-size:14px">↻ Обновить</button>
+      </div>
+      <div id="tbl"><p class="muted" style="margin-top:12px">Загрузка…</p></div>
+    </div>`;
+  document.getElementById('add').onclick=addStudent;
+  document.getElementById('refresh').onclick=loadTable;
+  loadTable();
+}
+
+async function addStudent(){
+  const fn=document.getElementById('fn').value.trim();
+  const ln=document.getElementById('ln').value.trim();
+  const msg=document.getElementById('addmsg');
+  if(!fn||!ln){msg.innerHTML='<p class="err">Заполните имя и фамилию</p>';return;}
+  const key=genKey();
+  const {error}=await sb.from('students').insert({first_name:fn,last_name:ln,access_key:key});
+  if(error){msg.innerHTML='<p class="err">Ошибка: '+esc(error.message)+'</p>';return;}
+  msg.innerHTML=`<p class="ok">✓ Создан студент ${esc(fn)} ${esc(ln)} — ключ: <b style="font-family:JetBrains Mono">${key}</b></p>`;
+  document.getElementById('fn').value='';document.getElementById('ln').value='';
+  loadTable();
+}
+
+async function loadTable(){
+  const tbl=document.getElementById('tbl');
+  const {data:students,error}=await sb.from('students').select('*').order('created_at',{ascending:false});
+  if(error){tbl.innerHTML='<p class="err">Ошибка загрузки: '+esc(error.message)+'</p>';return;}
+  const {data:results}=await sb.from('results').select('*');
+  const byStu={};(results||[]).forEach(r=>{byStu[r.student_id]=r;});
+  if(!students.length){tbl.innerHTML='<p class="muted" style="margin-top:12px">Пока нет студентов. Создайте первого выше.</p>';return;}
+  let rows=students.map(s=>{
+    const r=byStu[s.id];
+    const status=r?`<span class="tag done">Пройдено</span>`:`<span class="tag wait">Ожидает</span>`;
+    const score=r?`${r.score} / ${r.total} (${Math.round(r.score/r.total*100)}%)`:'—';
+    const time=r?fmt(r.time_seconds):'—';
+    const actions=
+      (r?`<button class="act del-res" data-id="${r.id}" title="Удалить результат — студент сможет пройти заново">Сбросить</button>`:'')+
+      `<button class="act del-stu" data-id="${s.id}" data-res="${r?r.id:''}" title="Удалить студента и его результат">Удалить</button>`;
+    return `<tr>
+      <td>${esc(s.first_name)} ${esc(s.last_name)}</td>
+      <td class="keycell" title="Нажмите, чтобы скопировать" data-key="${s.access_key}">${s.access_key}</td>
+      <td>${status}</td>
+      <td>${score}</td>
+      <td>${time}</td>
+      <td style="white-space:nowrap">${actions}</td>
+    </tr>`;
+  }).join('');
+  tbl.innerHTML=`<table>
+    <thead><tr><th>Студент</th><th>Ключ</th><th>Статус</th><th>Баллы</th><th>Время</th><th>Действия</th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    <p class="muted" style="margin-top:10px">Нажмите на ключ, чтобы скопировать его. «Сбросить» — удаляет результат, и студент может пройти тест заново.</p>`;
+  tbl.querySelectorAll('.keycell').forEach(c=>{
+    c.onclick=()=>{navigator.clipboard.writeText(c.dataset.key);const o=c.textContent;c.textContent='✓ скопировано';setTimeout(()=>c.textContent=o,1000);};
+  });
+  tbl.querySelectorAll('.del-res').forEach(b=>{
+    b.onclick=async()=>{
+      if(!confirm('Удалить результат этого студента? Он сможет пройти тест заново.'))return;
+      b.disabled=true;
+      const {error}=await sb.from('results').delete().eq('id',b.dataset.id);
+      if(error){alert('Ошибка: '+error.message);b.disabled=false;return;}
+      loadTable();
+    };
+  });
+  tbl.querySelectorAll('.del-stu').forEach(b=>{
+    b.onclick=async()=>{
+      if(!confirm('Удалить студента полностью? Его ключ и результат будут стёрты безвозвратно.'))return;
+      b.disabled=true;
+      if(b.dataset.res)await sb.from('results').delete().eq('id',b.dataset.res);
+      const {error}=await sb.from('students').delete().eq('id',b.dataset.id);
+      if(error){alert('Ошибка: '+error.message);b.disabled=false;return;}
+      loadTable();
+    };
+  });
+}
+
+/* старт */
+route();
+</script>
+</body>
+</html>
